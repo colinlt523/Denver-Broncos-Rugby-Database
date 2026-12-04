@@ -20,6 +20,10 @@ public class MainWindow extends JFrame {
             tabs.removeTabAt(1);
         }
         tabs.addTab("Members", new MembersPanel());
+        tabs.addTab("Games", new GamesPanel());
+        tabs.addTab("Availability", new AvailabilityPanel());
+        tabs.addTab("Dues", new DuesPanel());
+        tabs.addTab("Player Stats", new PlayerStatsPanel());
         // Future tabs go here, for example: tabs.addTab("Games", new GamesPanel());
         tabs.setSelectedIndex(1);
     }
