@@ -1,19 +1,33 @@
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Properties;
 
 public class DBConnection {
-    public static Connection getConnection() throws SQLException {
-        Properties p = new Properties();
-        try (FileInputStream in = new FileInputStream("db.properties")) {
-            p.load(in);
-        } catch (IOException e) {
-            throw new SQLException("Could not read db.properties: " + e.getMessage());
-        }
-        return DriverManager.getConnection(
-            p.getProperty("url"), p.getProperty("user"), p.getProperty("password"));
+
+    private static String url;
+    private static String user;
+    private static String password;
+
+    public static void configure(String host, String port, String database,
+                                 String user, String password) {
+        DBConnection.url = "jdbc:mysql://" + host + ":" + port + "/" + database
+                + "?useSSL=false&allowPublicKeyRetrieval=true";
+        DBConnection.user = user;
+        DBConnection.password = password;
+        DriverManager.setLoginTimeout(5); // fail if the server is unreachable
     }
+
+    public static void clear() {
+        url = null;
+        user = null;
+        password = null;
+    }
+
+    public static Connection getConnection() throws SQLException {
+        if (url == null) {
+            throw new SQLException("Not connected. Use the Connection tab first.");
+        }
+        return DriverManager.getConnection(url, user, password);
+    }
+    
 }

@@ -2,31 +2,29 @@ import javax.swing.*;
 
 public class MainWindow extends JFrame {
 
+    private final JTabbedPane tabs = new JTabbedPane();
+
     public MainWindow() {
         super("Towson Men's Rugby Club Database");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(900, 550);
         setLocationRelativeTo(null);
 
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Members", new MembersPanel());
+        tabs.addTab("Connection", new ConnectionPanel(this::onConnected));
         add(tabs);
     }
 
+    // Runs after a successful connect. Rebuilds the data tabs so they use the new login.
+    private void onConnected() {
+        while (tabs.getTabCount() > 1) {
+            tabs.removeTabAt(1);
+        }
+        tabs.addTab("Members", new MembersPanel());
+        // Future tabs go here, for example: tabs.addTab("Games", new GamesPanel());
+        tabs.setSelectedIndex(1);
+    }
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            // Test the connection first so a failure shows a message
-            try (java.sql.Connection c = DBConnection.getConnection()) {
-                // connected, nothing else to do
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null,
-                    "Could not connect to the database.\n"
-                    + "Check that MySQL80 is running and db.properties is correct.\n\n"
-                    + e.getMessage(),
-                    "Connection Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            new MainWindow().setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new MainWindow().setVisible(true));
     }
 }
