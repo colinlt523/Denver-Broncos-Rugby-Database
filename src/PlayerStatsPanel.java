@@ -13,7 +13,7 @@ public class PlayerStatsPanel extends JPanel {
         public String toString() { return label; }
     }
 
-    // ---- Game Stats tab ----
+    // ---- Game Stats tab ----w
     private final JComboBox<Item> gameFilter = new JComboBox<>();
     private final JComboBox<Item> playerFilter = new JComboBox<>();
     private final DefaultTableModel statModel = makeModel(
