@@ -26,6 +26,21 @@ public class DuesPanel extends JPanel {
             new JComboBox<>(new String[]{"All", "Fully Paid", "Outstanding"});
     private final JLabel summary = new JLabel(" ");
 
+    private static class MemberOption {
+        private final int id;
+        private final String name;
+
+        private MemberOption(int id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name + " (ID: " + id + ")";
+        }
+    }
+
     public DuesPanel() {
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -39,9 +54,11 @@ public class DuesPanel extends JPanel {
         table.setAutoCreateRowSorter(true);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
+        JButton addDuesBtn = new JButton("Add Dues");
         JButton payBtn = new JButton("Record Payment");
         JButton refreshBtn = new JButton("Refresh");
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        buttons.add(addDuesBtn);
         buttons.add(payBtn);
         buttons.add(refreshBtn);
 
@@ -51,10 +68,96 @@ public class DuesPanel extends JPanel {
         add(bottom, BorderLayout.SOUTH);
 
         filterBox.addActionListener(e -> loadDues());
+        addDuesBtn.addActionListener(e -> addDues());
         payBtn.addActionListener(e -> recordPayment());
         refreshBtn.addActionListener(e -> loadDues());
 
         loadDues();
+    }
+
+    private void addDues() {
+        JComboBox<MemberOption> memberBox = new JComboBox<>();
+        try (Connection c = DBConnection.getConnection();
+             Statement s = c.createStatement();
+             ResultSet r = s.executeQuery(
+                     "SELECT member_id, first_name, last_name FROM Member "
+                     + "ORDER BY last_name, first_name")) {
+            while (r.next()) {
+                memberBox.addItem(new MemberOption(
+                        r.getInt("member_id"),
+                        r.getString("first_name") + " " + r.getString("last_name")));
+            }
+        } catch (SQLException e) {
+            showError("Could not load members", e);
+            return;
+        }
+
+        if (memberBox.getItemCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Add a member before creating dues.");
+            return;
+        }
+
+        JTextField fSeason = new JTextField(12);
+        JTextField fAmount = new JTextField("100.00", 12);
+        JTextField fDueDate = new JTextField(LocalDate.now().toString(), 12);
+        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Member:"));
+        form.add(memberBox);
+        form.add(new JLabel("Season:"));
+        form.add(fSeason);
+        form.add(new JLabel("Amount:"));
+        form.add(fAmount);
+        form.add(new JLabel("Due date (YYYY-MM-DD):"));
+        form.add(fDueDate);
+
+        int choice = JOptionPane.showConfirmDialog(this, form, "Add Dues",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) return;
+
+        String season = fSeason.getText().trim();
+        if (season.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Season is required.");
+            return;
+        }
+
+        BigDecimal amount;
+        try {
+            amount = new BigDecimal(fAmount.getText().trim())
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Amount must be a number, like 100.00.");
+            return;
+        }
+        if (amount.signum() <= 0) {
+            JOptionPane.showMessageDialog(this, "Amount must be greater than zero.");
+            return;
+        }
+
+        LocalDate dueDate;
+        try {
+            dueDate = LocalDate.parse(fDueDate.getText().trim());
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Due date must look like 2026-12-07.");
+            return;
+        }
+
+        MemberOption member = (MemberOption) memberBox.getSelectedItem();
+        String sql = "INSERT INTO Dues (member_id, season, amount, due_date) VALUES (?, ?, ?, ?)";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, member.id);
+            ps.setString(2, season);
+            ps.setBigDecimal(3, amount);
+            ps.setDate(4, java.sql.Date.valueOf(dueDate));
+            ps.executeUpdate();
+            if (!"Outstanding".equals(filterBox.getSelectedItem())) {
+                filterBox.setSelectedItem("Outstanding");
+            } else {
+                loadDues();
+            }
+        } catch (SQLException e) {
+            showError("Could not add dues", e);
+        }
     }
 
     private void loadDues() {
